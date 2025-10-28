@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Quick Permission Check</title>
+    <style>
+        body { 
+            font-family: Arial; 
+            padding: 40px; 
+            background: #1a1a1a; 
+            color: #fff; 
+        }
+        .box { 
+            background: #2a2a2a; 
+            border: 2px solid #4a4a4a; 
+            padding: 20px; 
+            margin: 20px 0; 
+            border-radius: 8px; 
+        }
+        .success { color: #0f0; font-weight: bold; font-size: 24px; }
+        .error { color: #f00; font-weight: bold; font-size: 24px; }
+        button { 
+            background: #0f0; 
+            color: #000; 
+            padding: 15px 30px; 
+            border: none; 
+            font-size: 18px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            border-radius: 5px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #0c0; }
+        .fix-btn { background: #f80; }
+        .fix-btn:hover { background: #f60; }
+        pre { background: #000; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Ticket Permission Quick Check</h1>
+    
+    <div class="box">
+        <h2>Current Status:</h2>
+        <div id="status">Click "Check Now" button below...</div>
+    </div>
+
+    <button onclick="checkPermissions()">✅ Check Now</button>
+    <button onclick="fixPermissions()" class="fix-btn">🔧 Fix Permissions</button>
+    <button onclick="location.reload()">🔄 Refresh Page</button>
+
+    <div class="box" id="details" style="display:none;">
+        <h2>Details:</h2>
+        <pre id="details-content"></pre>
+    </div>
+
+    <script>
+        function checkPermissions() {
+            const statusDiv = document.getElementById('status');
+            const detailsDiv = document.getElementById('details');
+            const detailsContent = document.getElementById('details-content');
+            
+            try {
+                const userData = JSON.parse(localStorage.getItem('userData'));
+                
+                if (!userData) {
+                    statusDiv.innerHTML = '<span class="error">❌ NOT LOGGED IN</span><br>Please log in first!';
+                    return;
+                }
+                
+                const permissions = userData.permissions || [];
+                const ticketPerm = permissions.find(p => p.page === 'tickets' || p.page === 'ticket');
+                
+                if (!ticketPerm) {
+                    statusDiv.innerHTML = '<span class="error">❌ NO TICKET PERMISSION</span><br>RoleSettings did not save ticket permissions!';
+                    detailsDiv.style.display = 'block';
+                    detailsContent.textContent = 'Available pages:\n' + 
+                        permissions.map(p => '  • ' + p.page).join('\n');
+                    return;
+                }
+                
+                const actions = ticketPerm.actions || [];
+                const hasDelete = Array.isArray(actions) ? actions.includes('delete') : actions === 'delete';
+                const hasAll = Array.isArray(actions) ? actions.includes('all') : actions === 'all';
+                
+                let html = '';
+                
+                if (hasDelete) {
+                    html += '<span class="success">✅ DELETE PERMISSION: YES</span><br>';
+                    html += '→ Select button SHOULD appear<br><br>';
+                } else {
+                    html += '<span class="error">❌ DELETE PERMISSION: NO</span><br>';
+                    html += '→ Select button WILL NOT appear<br><br>';
+                }
+                
+                if (hasAll) {
+                    html += '<span class="success">✅ ALL PERMISSION: YES</span><br>';
+                    html += '→ Should see ALL tickets from all users';
+                } else {
+                    html += '<span class="error">❌ ALL PERMISSION: NO</span><br>';
+                    html += '→ Will only see your own tickets';
+                }
+                
+                statusDiv.innerHTML = html;
+                
+                detailsDiv.style.display = 'block';
+                detailsContent.textContent = 'Full ticket permission:\n' + 
+                    JSON.stringify(ticketPerm, null, 2);
+                
+            } catch (e) {
+                statusDiv.innerHTML = '<span class="error">❌ ERROR: ' + e.message + '</span>';
+            }
+        }
+        
+        function fixPermissions() {
+            try {
+                const userData = JSON.parse(localStorage.getItem('userData'));
+                
+                // Remove old ticket permissions
+                userData.permissions = userData.permissions.filter(p => 
+                    p.page !== 'tickets' && p.page !== 'ticket'
+                );
+                
+                // Add complete permissions
+                userData.permissions.push({
+                    page: 'tickets',
+                    actions: ['show', 'own', 'junior', 'all', 'delete']
+                });
+                
+                localStorage.setItem('userData', JSON.stringify(userData));
+                
+                // Trigger update event
+                window.dispatchEvent(new CustomEvent('permissionsUpdated', {
+                    detail: { permissions: userData.permissions }
+                }));
+                
+                alert('✅ FIXED!\n\nNow go to the Tickets page and refresh it.\n\nYou should see:\n• Select button\n• All tickets from all users');
+                
+                checkPermissions();
+                
+            } catch (e) {
+                alert('❌ Error: ' + e.message);
+            }
+        }
+        
+        // Auto-check on load
+        window.onload = checkPermissions;
+    </script>
+</body>
+</html>
